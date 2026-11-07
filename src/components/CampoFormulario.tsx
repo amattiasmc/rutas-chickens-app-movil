@@ -44,9 +44,9 @@ const styles = StyleSheet.create({
   input: {
     borderWidth: 1,
     borderColor: "#DDD",
-    borderRadius: 10,
-    padding: 14,
-    fontSize: 16,
+    borderRadius: 18,
+    padding: 12,
+    fontSize: 15,
     backgroundColor: "#FFF",
     color: "#333",
   },

@@ -1,5 +1,5 @@
-import { useRouter } from "expo-router";
 import { useState } from "react";
+import { useRouter } from "expo-router";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -9,38 +9,56 @@ import {
   Text,
   View,
 } from "react-native";
+import { Drumstick } from "lucide-react-native";
 
 import CampoFormulario from "../components/CampoFormulario";
+import { COLORES } from "../constants/colores";
+import { useUsuarios } from "../context/UsuariosContext";
 
 export default function Login() {
   const router = useRouter();
+  const { iniciarSesion } = useUsuarios();
 
-  const [usuario, setUsuario] = useState("");
+  const [correo, setCorreo] = useState("");
   const [contrasena, setContrasena] = useState("");
+  const [mostrarContrasena, setMostrarContrasena] = useState(false);
 
   const [errores, setErrores] = useState({
-    usuario: "",
+    correo: "",
     contrasena: "",
   });
 
+  const [errorGeneral, setErrorGeneral] = useState("");
+
+  // Validar los datos del inicio de sesión
   const ingresar = () => {
     const nuevosErrores = {
-      usuario: usuario.trim() ? "" : "El usuario es obligatorio.",
+      correo: !correo.trim()
+        ? "El correo es obligatorio."
+        : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim())
+          ? "Ingresa un correo válido."
+          : "",
+
       contrasena: contrasena.trim() ? "" : "La contraseña es obligatoria.",
     };
 
     setErrores(nuevosErrores);
+    setErrorGeneral("");
 
-    if (nuevosErrores.usuario || nuevosErrores.contrasena) {
+    if (nuevosErrores.correo || nuevosErrores.contrasena) {
       return;
     }
 
-    router.replace({
-      pathname: "/home",
-      params: {
-        usuario: usuario.trim(),
-      },
-    });
+    // Comprobar la cuenta registrada
+    const accesoValido = iniciarSesion(correo.trim(), contrasena);
+
+    if (!accesoValido) {
+      setErrorGeneral("Correo o contraseña incorrectos. Verifica tus datos.");
+      return;
+    }
+
+    // Ingreso correcto
+    router.replace("/home");
   };
 
   return (
@@ -52,39 +70,68 @@ export default function Login() {
         contentContainerStyle={styles.contenido}
         keyboardShouldPersistTaps="handled"
       >
+        {/* ENCABEZADO */}
         <View style={styles.encabezado}>
-          <View style={styles.logo}>
-            <Text style={styles.icono}></Text>
+          <View style={styles.marca}>
+            <View style={styles.iconoMarca}>
+              <Drumstick
+                size={26}
+                color={COLORES.textoBlanco}
+                strokeWidth={2}
+              />
+            </View>
+
+            <Text style={styles.nombreEmpresa}>RUTA'S CHICKENS</Text>
           </View>
+          <Text style={styles.frase}>¡Qué gusto tenerte aquí!</Text>
 
-          <Text style={styles.nombreEmpresa}>RUTA'S CHICKENS</Text>
-
-          <Text style={styles.eslogan}>Tu sabor favorito, más cerca de ti</Text>
+          <Text style={styles.descripcion}>
+            Inicia sesión y pide tu pollo favorito en minutos.
+          </Text>
         </View>
 
+        {/* TARJETA DE LOGIN */}
         <View style={styles.tarjeta}>
-          <Text style={styles.titulo}>Bienvenido!</Text>
+          {/* PESTAÑAS */}
+          <View style={styles.pestanas}>
+            <View style={styles.pestanaActiva}>
+              <Text style={styles.textoActivo}>Iniciar sesión</Text>
+            </View>
+
+            <Pressable
+              style={styles.pestana}
+              onPress={() => router.push("/registro")}
+            >
+              <Text style={styles.textoInactivo}>Crear cuenta</Text>
+            </Pressable>
+          </View>
+
+          <Text style={styles.titulo}>¡Bienvenido de vuelta!</Text>
 
           <Text style={styles.subtitulo}>
-            Inicia sesión para registrar tus pedidos.
+            Ingresa tus datos para continuar.
           </Text>
 
+          {/* CORREO */}
           <CampoFormulario
-            etiqueta="Usuario"
-            placeholder="Ingresa tu usuario"
-            value={usuario}
+            etiqueta="Correo electrónico"
+            placeholder="nombre@correo.com"
+            value={correo}
             onChangeText={(texto) => {
-              setUsuario(texto);
+              setCorreo(texto);
               setErrores((anterior) => ({
                 ...anterior,
-                usuario: "",
+                correo: "",
               }));
+              setErrorGeneral("");
             }}
+            keyboardType="email-address"
             autoCapitalize="none"
             autoCorrect={false}
-            error={errores.usuario}
+            error={errores.correo}
           />
 
+          {/* CONTRASEÑA */}
           <CampoFormulario
             etiqueta="Contraseña"
             placeholder="Ingresa tu contraseña"
@@ -95,20 +142,47 @@ export default function Login() {
                 ...anterior,
                 contrasena: "",
               }));
+              setErrorGeneral("");
             }}
-            secureTextEntry
+            secureTextEntry={!mostrarContrasena}
+            autoCapitalize="none"
             error={errores.contrasena}
           />
 
           <Pressable
+            style={styles.mostrar}
+            onPress={() => setMostrarContrasena(!mostrarContrasena)}
+          >
+            <Text style={styles.textoMostrar}>
+              {mostrarContrasena ? "Ocultar contraseña" : "Mostrar contraseña"}
+            </Text>
+          </Pressable>
+
+          {/* ERROR DE CREDENCIALES */}
+          {errorGeneral ? (
+            <Text style={styles.errorGeneral}>{errorGeneral}</Text>
+          ) : null}
+
+          {/* BOTÓN INGRESAR */}
+          <Pressable
             style={({ pressed }) => [
               styles.boton,
-              pressed && styles.botonPresionado,
+              pressed && { opacity: 0.85 },
             ]}
             onPress={ingresar}
-            accessibilityRole="button"
           >
             <Text style={styles.textoBoton}>Ingresar</Text>
+          </Pressable>
+
+          {/* ENLACE AL REGISTRO */}
+          <Pressable
+            style={styles.enlace}
+            onPress={() => router.push("/registro")}
+          >
+            <Text style={styles.textoEnlace}>
+              ¿Todavía no tienes cuenta?{" "}
+              <Text style={styles.enlaceRojo}>Regístrate aquí</Text>
+            </Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -119,46 +193,69 @@ export default function Login() {
 const styles = StyleSheet.create({
   pantalla: {
     flex: 1,
-    backgroundColor: "#FFF8EF",
+    backgroundColor: COLORES.fondo,
   },
   contenido: {
     flexGrow: 1,
-    justifyContent: "center",
-    paddingHorizontal: 24,
-    paddingVertical: 50,
+    paddingBottom: 30,
   },
   encabezado: {
-    alignItems: "center",
-    marginBottom: 30,
+    backgroundColor: COLORES.primario,
+    paddingHorizontal: 25,
+    paddingTop: 65,
+    paddingBottom: 65,
+    borderBottomLeftRadius: 35,
+    borderBottomRightRadius: 35,
+    overflow: "hidden",
   },
-  logo: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: "#FDE8C7",
+  marca: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 35,
+  },
+  iconoMarca: {
+    width: 40,
+    height: 40,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 16,
-  },
-  icono: {
-    fontSize: 50,
   },
   nombreEmpresa: {
-    color: "#B71C1C",
-    fontSize: 28,
+    color: COLORES.textoBlanco,
+    fontSize: 16,
     fontWeight: "bold",
-    textAlign: "center",
   },
-  eslogan: {
-    fontSize: 14,
-    color: "#795548",
+  polloDecorativo: {
+    position: "absolute",
+    right: 20,
+    top: 115,
+    opacity: 0.9,
+    transform: [{ rotate: "-25deg" }],
+  },
+  frase: {
+    color: COLORES.textoBlanco,
+    fontSize: 27,
+    fontWeight: "bold",
+    marginBottom: 10,
     textAlign: "center",
-    marginTop: 8,
+    alignSelf: "center",
+    width: "100%",
+  },
+
+  descripcion: {
+    color: COLORES.fondoSuave,
+    fontSize: 14,
+    lineHeight: 21,
+    textAlign: "center",
+    alignSelf: "center",
+    width: "100%",
   },
   tarjeta: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 24,
+    backgroundColor: COLORES.tarjeta,
+    marginHorizontal: 18,
+    marginTop: -28,
+    borderRadius: 24,
+    padding: 20,
     elevation: 4,
     shadowColor: "#000",
     shadowOpacity: 0.08,
@@ -168,37 +265,93 @@ const styles = StyleSheet.create({
       height: 4,
     },
   },
-  titulo: {
-    fontSize: 25,
+  pestanas: {
+    flexDirection: "row",
+    backgroundColor: COLORES.fondo,
+    borderRadius: 14,
+    padding: 4,
+    marginBottom: 25,
+  },
+  pestana: {
+    flex: 1,
+    paddingVertical: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pestanaActiva: {
+    flex: 1,
+    paddingVertical: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: COLORES.tarjeta,
+    borderRadius: 11,
+    elevation: 2,
+  },
+  textoActivo: {
+    color: COLORES.primario,
+    fontSize: 13,
     fontWeight: "bold",
-    color: "#252525",
-    marginBottom: 8,
+  },
+  textoInactivo: {
+    color: COLORES.textoSecundario,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  titulo: {
+    fontSize: 23,
+    color: COLORES.texto,
+    fontWeight: "bold",
+    marginBottom: 7,
   },
   subtitulo: {
     fontSize: 14,
-    color: "#777777",
-    lineHeight: 21,
+    color: COLORES.textoSecundario,
     marginBottom: 25,
   },
-  boton: {
-    backgroundColor: "#B71C1C",
-    paddingVertical: 16,
-    borderRadius: 12,
-    alignItems: "center",
-    marginTop: 12,
+  mostrar: {
+    alignSelf: "flex-end",
+    paddingVertical: 4,
+    marginBottom: 16,
   },
-  botonPresionado: {
-    opacity: 0.8,
+  textoMostrar: {
+    color: COLORES.primario,
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  errorGeneral: {
+    color: COLORES.error,
+    fontSize: 13,
+    marginBottom: 15,
+    textAlign: "center",
+  },
+  boton: {
+    backgroundColor: COLORES.primario,
+    borderRadius: 14,
+    paddingVertical: 17,
+    alignItems: "center",
   },
   textoBoton: {
-    color: "#FFFFFF",
-    fontSize: 17,
+    color: COLORES.textoBlanco,
+    fontSize: 16,
+    fontWeight: "bold",
+  },
+  enlace: {
+    paddingVertical: 18,
+    alignItems: "center",
+  },
+  textoEnlace: {
+    color: COLORES.textoSecundario,
+    fontSize: 13,
+    textAlign: "center",
+  },
+  enlaceRojo: {
+    color: COLORES.primario,
     fontWeight: "bold",
   },
   pie: {
+    color: COLORES.textoSecundario,
+    fontSize: 11,
     textAlign: "center",
-    color: "#9E9E9E",
-    fontSize: 12,
-    marginTop: 35,
+    marginTop: 20,
   },
 });

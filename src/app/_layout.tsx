@@ -1,14 +1,18 @@
 import { Stack } from "expo-router";
-import { SolicitudesProvider } from "../context/SolicitudesContext";
+
+import { PedidosProvider } from "../context/PedidosContext";
+import { UsuariosProvider } from "../context/UsuariosContext";
 
 export default function RootLayout() {
   return (
-    <SolicitudesProvider>
-      <Stack
-        screenOptions={{
-          headerShown: false,
-        }}
-      />
-    </SolicitudesProvider>
+    <UsuariosProvider>
+      <PedidosProvider>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+          }}
+        />
+      </PedidosProvider>
+    </UsuariosProvider>
   );
 }
