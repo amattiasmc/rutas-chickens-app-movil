@@ -1,7 +1,7 @@
 import { Stack } from "expo-router";
 
-import { PedidosProvider } from "../context/PedidosContext";
-import { UsuariosProvider } from "../context/UsuariosContext";
+import { PedidosProvider } from "../presentation/context/PedidosContext";
+import { UsuariosProvider } from "../presentation/context/UsuariosContext";
 
 export default function RootLayout() {
   return (

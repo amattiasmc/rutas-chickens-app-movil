@@ -1,15 +1,14 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 
-// Datos necesarios para crear una cuenta
-export interface DatosRegistro {
-  nombre: string;
-  telefono: string;
-  correo: string;
-  contrasena: string;
-}
+import type {
+  Usuario as DatosRegistro,
+  UsuarioSesion,
+} from "../../domain/models/Usuario";
 
-// Datos visibles del usuario, sin contraseña
-export type UsuarioSesion = Omit<DatosRegistro, "contrasena">;
+export type {
+  Usuario as DatosRegistro,
+  UsuarioSesion,
+} from "../../domain/models/Usuario";
 
 interface ContextoUsuarios {
   usuarioActual: UsuarioSesion | null;

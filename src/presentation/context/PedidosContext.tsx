@@ -1,18 +1,8 @@
 import { createContext, useContext, useReducer, type ReactNode } from "react";
 
-// Estados posibles de un pedido
-export type EstadoPedido = "PENDIENTE" | "EN_PROCESO" | "FINALIZADO";
+import type { Pedido } from "../../domain/models/Pedido";
 
-// Modelo de un pedido
-export interface Pedido {
-  id: string;
-  nombre: string;
-  telefono: string;
-  tipo: string;
-  descripcion: string;
-  estado: EstadoPedido;
-  fecha: string;
-}
+export type { EstadoPedido, Pedido } from "../../domain/models/Pedido";
 
 // Datos necesarios para registrar un pedido
 type NuevoPedido = Omit<Pedido, "id" | "fecha" | "estado">;
