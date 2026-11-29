@@ -1,555 +1,399 @@
 import { useRouter } from "expo-router";
+import { useSQLiteContext } from "expo-sqlite";
+import { ArrowUpRight, ChevronRight, Store, Truck } from "lucide-react-native";
+import { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Image,
+  type ImageSourcePropType,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-
-import { ChevronRight, ClipboardList, ShoppingBag } from "lucide-react-native";
-
+import type { Producto } from "../../domain/models/Producto";
+import { obtenerProductosConCache } from "../../infrastructure/services/ProductosOfflineService";
 import BrandLogo from "../components/BrandLogo";
 import { COLORES } from "../constants/colores";
-import { usePedidos } from "../context/PedidosContext";
 import { useUsuarios } from "../context/UsuariosContext";
+
+// Las fotografías ya están incluidas en el APK y también funcionan sin internet.
+const IMAGENES: Record<string, ImageSourcePropType> = {
+  "pollo-entero": require("../../../assets/images/products/pollo-entero.png"),
+  "cuarto-pollo": require("../../../assets/images/products/cuarto-pollo.png"),
+  salchipapa: require("../../../assets/images/products/salchipapa.png"),
+};
+
+const DESTACADOS = ["pollo-entero", "cuarto-pollo", "salchipapa"];
 
 export default function Home() {
   const router = useRouter();
+  const db = useSQLiteContext();
+  const { usuarioActual } = useUsuarios();
+  const [productos, setProductos] = useState<Producto[]>([]);
+  const [cargandoProductos, setCargandoProductos] = useState(true);
 
-  const { usuarioActual, cerrarSesion } = useUsuarios();
-  const { pedidos } = usePedidos();
-
-  // Mostrar el primer nombre del cliente
   const nombre = usuarioActual?.nombre?.trim().split(/\s+/)[0] || "cliente";
-
   const inicial = nombre.charAt(0).toUpperCase();
 
-  // Mostrar como máximo los dos pedidos más recientes
-  const pedidosRecientes = pedidos.slice(0, 2);
+  useEffect(() => {
+    let activo = true;
 
-  const salir = () => {
-    cerrarSesion();
-    router.replace("/");
-  };
+    async function cargarDestacados() {
+      try {
+        const catalogo = await obtenerProductosConCache(db);
+        if (activo) {
+          // Precios y nombres se leen del mismo catálogo REST/SQLite que Nuevo pedido.
+          setProductos(
+            DESTACADOS.flatMap((id) => {
+              const producto = catalogo.find((item) => item.id === id);
+              return producto ? [producto] : [];
+            }),
+          );
+        }
+      } catch (error) {
+        // El Home sigue funcionando aunque todavía no exista catálogo en caché.
+        console.warn("No se pudo cargar el catálogo del Home:", error);
+      } finally {
+        if (activo) setCargandoProductos(false);
+      }
+    }
+
+    void cargarDestacados();
+    return () => {
+      activo = false;
+    };
+  }, [db]);
 
   return (
     <ScrollView
       style={styles.pantalla}
       contentContainerStyle={styles.contenido}
+      showsVerticalScrollIndicator={false}
     >
-      {/* ENCABEZADO */}
+      {/* Marca y perfil */}
       <View style={styles.encabezado}>
         <View style={styles.marca}>
-          <BrandLogo variant="mascot" width={80} height={80} />
-          <Text style={styles.nombreEmpresa}>RUTA'S CHICKENS</Text>
+          <BrandLogo variant="mascot" width={54} height={54} />
+          <View>
+            <Text style={styles.marcaTexto}>RUTA'S CHICKENS</Text>
+            <Text style={styles.marcaSubtitulo}>El sabor de siempre</Text>
+          </View>
         </View>
-
-        <View style={styles.avatar}>
-          <Text style={styles.textoAvatar}>{inicial}</Text>
-        </View>
+        <Pressable
+          style={({ pressed }) => [styles.avatar, pressed && styles.pulsado]}
+          onPress={() => router.navigate("/perfil")}
+          accessibilityRole="button"
+          accessibilityLabel="Abrir mi perfil"
+        >
+          <Text style={styles.avatarTexto}>{inicial}</Text>
+        </Pressable>
       </View>
 
-      {/* BIENVENIDA */}
-      <Text style={styles.saludoPequeno}>¡Qué gusto verte por aquí!</Text>
+      <View style={styles.bienvenida}>
+        <Text style={styles.saludo}>¡Hola, {nombre}!</Text>
+        <Text style={styles.saludoSubtitulo}>¿Qué se te antoja hoy?</Text>
+      </View>
 
-      <Text style={styles.bienvenida}>¡Hola, {nombre}!</Text>
-
-      <Text style={styles.subtitulo}>¿Qué se te antoja comer hoy?</Text>
-
-      {/* BANNER PRINCIPAL */}
+      {/* Banner principal, manteniendo nuestra identidad visual */}
       <View style={styles.banner}>
-        <View style={styles.decoracionBanner} />
-
-        <View style={styles.contenidoBanner}>
-          <Text style={styles.etiquetaBanner}>RECIÉN SALIDO DEL HORNO</Text>
-
-          <Text style={styles.tituloBanner}>El sabor que te encanta.</Text>
-
-          <Text style={styles.descripcionBanner}>
-            Tu pollo a la brasa favorito, a un pedido de distancia.
+        <View style={styles.circuloDecorativo} />
+        <View style={styles.bannerContenido}>
+          <Text style={styles.bannerEtiqueta}>RECIÉN SALIDO DEL HORNO</Text>
+          <Text style={styles.bannerTitulo}>El sabor que te encanta.</Text>
+          <Text style={styles.bannerSubtitulo}>
+            Tu pollo a la brasa favorito, a un toque de distancia.
           </Text>
-
           <Pressable
-            style={styles.botonBanner}
-            onPress={() => router.push("/pedido")}
+            style={({ pressed }) => [
+              styles.botonPedir,
+              pressed && styles.pulsado,
+            ]}
+            onPress={() => router.navigate("/pedido")}
+            accessibilityRole="button"
+            accessibilityLabel="Explorar el menú y hacer un pedido"
           >
-            <Text style={styles.textoBotonBanner}>Hacer pedido</Text>
-
-            <ChevronRight size={17} color={COLORES.primario} />
+            <Text style={styles.botonPedirTexto}>Pedir ahora</Text>
+            <ArrowUpRight size={17} color={COLORES.primario} />
           </Pressable>
         </View>
-
-        <View style={styles.ilustracionBanner}></View>
       </View>
 
-      {/* ACCESOS PRINCIPALES */}
-      <Text style={styles.tituloSeccion}>¿Qué deseas hacer?</Text>
-
-      <View style={styles.contenedorAcciones}>
-        <Pressable
-          style={styles.tarjetaAccion}
-          onPress={() => router.push("/pedido")}
-        >
-          <View style={styles.iconoAccion}>
-            <ShoppingBag size={24} color={COLORES.primario} />
-          </View>
-
-          <Text style={styles.tituloAccion}>Hacer pedido</Text>
-
-          <Text style={styles.descripcionAccion}>
-            Pide para recoger o a domicilio.
-          </Text>
-        </Pressable>
-
-        <Pressable
-          style={styles.tarjetaAccion}
-          onPress={() => router.push("/mis-pedidos")}
-        >
-          <View style={styles.iconoAccion}>
-            <ClipboardList size={24} color={COLORES.primario} />
-          </View>
-
-          <Text style={styles.tituloAccion}>Mis pedidos</Text>
-
-          <Text style={styles.descripcionAccion}>
-            Consulta su estado y detalles.
-          </Text>
-        </Pressable>
-      </View>
-
-      {/* PEDIDOS RECIENTES */}
+      {/* Vista previa del menú; el catálogo completo permanece en Pedir */}
       <View style={styles.encabezadoSeccion}>
-        <Text style={styles.tituloSeccion}>Pedidos recientes</Text>
-
-        <Pressable
-          style={styles.verTodos}
-          onPress={() => router.push("/mis-pedidos")}
-        >
-          <Text style={styles.textoVerTodos}>Ver todos</Text>
-
-          <ChevronRight size={17} color={COLORES.primario} />
-        </Pressable>
-      </View>
-
-      {pedidosRecientes.length === 0 ? (
-        <View style={styles.sinPedidos}>
-          <ShoppingBag size={30} color={COLORES.dorado} />
-
-          <Text style={styles.textoSinPedidos}>
-            Aún no hay pedidos registrados.
-          </Text>
-
-          <Text style={styles.subtextoSinPedidos}>
-            ¡Anímate a realizar tu primer pedido!
+        <View style={styles.titulosSeccion}>
+          <Text style={styles.tituloSeccion}>Un vistazo al menú</Text>
+          <Text style={styles.descripcionSeccion}>
+            Algunas delicias de la casa
           </Text>
         </View>
-      ) : (
-        pedidosRecientes.map((pedido) => (
-          <Pressable
-            key={pedido.id}
-            style={styles.tarjetaPedido}
-            onPress={() =>
-              router.push({
-                pathname: "/detalle-pedido",
-                params: { id: pedido.id },
-              })
-            }
-          >
-            <View style={styles.informacionPedido}>
-              <Text style={styles.tipoPedido}>{pedido.tipo}</Text>
+        <Pressable
+          onPress={() => router.navigate("/pedido")}
+          style={styles.verMenu}
+          accessibilityRole="button"
+          accessibilityLabel="Ver el menú completo"
+        >
+          <Text style={styles.verMenuTexto}>Ver menú</Text>
+          <ChevronRight size={16} color={COLORES.primario} />
+        </Pressable>
+      </View>
 
-              <Text style={styles.descripcionPedido} numberOfLines={2}>
-                {pedido.descripcion}
-              </Text>
-
-              <Text style={styles.fechaPedido}>
-                {new Date(pedido.fecha).toLocaleDateString("es-PE")}
-              </Text>
-            </View>
-
-            <View style={styles.ladoPedido}>
-              <View
-                style={[
-                  styles.estadoPedido,
-                  pedido.estado === "PENDIENTE"
-                    ? styles.pendiente
-                    : pedido.estado === "EN_PROCESO"
-                      ? styles.enProceso
-                      : styles.finalizado,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.textoEstado,
-                    pedido.estado === "PENDIENTE"
-                      ? styles.textoPendiente
-                      : pedido.estado === "EN_PROCESO"
-                        ? styles.textoEnProceso
-                        : styles.textoFinalizado,
-                  ]}
-                >
-                  {pedido.estado === "PENDIENTE"
-                    ? "Pendiente"
-                    : pedido.estado === "EN_PROCESO"
-                      ? "En proceso"
-                      : "Finalizado"}
+      {cargandoProductos ? (
+        <View style={styles.cargando}>
+          <ActivityIndicator color={COLORES.primario} />
+          <Text style={styles.cargandoTexto}>Cargando menú...</Text>
+        </View>
+      ) : productos.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.listaProductos}
+        >
+          {productos.map((producto) => (
+            <Pressable
+              key={producto.id}
+              style={({ pressed }) => [
+                styles.tarjetaProducto,
+                pressed && styles.pulsado,
+              ]}
+              onPress={() => router.navigate("/pedido")}
+              accessibilityRole="button"
+              accessibilityLabel={`Ver ${producto.nombre} en el menú`}
+            >
+              <Image
+                source={IMAGENES[producto.id]}
+                resizeMode="cover"
+                style={styles.fotoProducto}
+              />
+              <View style={styles.detalleProducto}>
+                <Text style={styles.nombreProducto} numberOfLines={2}>
+                  {producto.nombre}
+                </Text>
+                <Text style={styles.precioProducto}>
+                  S/ {producto.precio.toFixed(2)}
                 </Text>
               </View>
-
-              <ChevronRight size={20} color={COLORES.primario} />
-            </View>
-          </Pressable>
-        ))
+            </Pressable>
+          ))}
+        </ScrollView>
+      ) : (
+        <Pressable
+          style={styles.fallbackMenu}
+          onPress={() => router.navigate("/pedido")}
+          accessibilityRole="button"
+        >
+          <Text style={styles.fallbackTexto}>
+            Explora nuestros productos en el menú completo.
+          </Text>
+          <ChevronRight size={20} color={COLORES.primario} />
+        </Pressable>
       )}
 
-      {/* CERRAR SESIÓN */}
-      <Pressable style={styles.botonSalir} onPress={salir}>
-        <Text style={styles.textoSalir}>Cerrar sesión</Text>
-      </Pressable>
+      {/* Información de modalidades, sin duplicar el historial de pedidos */}
+      <Text style={[styles.tituloSeccion, styles.tituloModalidades]}>
+        Tú eliges cómo disfrutarlo
+      </Text>
+      <View style={styles.modalidades}>
+        <View style={styles.tarjetaModalidad}>
+          <View style={styles.iconoModalidad}>
+            <Truck size={23} color={COLORES.primario} />
+          </View>
+          <Text style={styles.modalidadTitulo}>A domicilio</Text>
+          <Text style={styles.modalidadDescripcion}>
+            Pide desde donde estés.
+          </Text>
+        </View>
+        <View style={styles.tarjetaModalidad}>
+          <View style={styles.iconoModalidad}>
+            <Store size={23} color={COLORES.primario} />
+          </View>
+          <Text style={styles.modalidadTitulo}>Para recoger</Text>
+          <Text style={styles.modalidadDescripcion}>
+            Haz tu pedido y recógelo.
+          </Text>
+        </View>
+      </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  pantalla: {
-    flex: 1,
-    backgroundColor: COLORES.fondo,
-  },
-
-  contenido: {
-    paddingHorizontal: 22,
-    paddingTop: 55,
-    paddingBottom: 45,
-  },
-
+  pantalla: { flex: 1, backgroundColor: COLORES.fondo },
+  contenido: { paddingHorizontal: 20, paddingTop: 34, paddingBottom: 38 },
   encabezado: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 32,
+    marginBottom: 25,
   },
-
-  logo: {
-    width: 40,
-    height: 40,
-    alignItems: "center",
-    justifyContent: "center",
+  marca: { flexDirection: "row", alignItems: "center", gap: 8 },
+  marcaTexto: { color: COLORES.primario, fontSize: 14, fontWeight: "800" },
+  marcaSubtitulo: {
+    color: COLORES.textoSecundario,
+    fontSize: 11,
+    marginTop: 2,
   },
-
-  nombreEmpresa: {
-    color: COLORES.primario,
-    fontSize: 15,
-    fontWeight: "bold",
-  },
-
   avatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 43,
+    height: 43,
+    borderRadius: 22,
     backgroundColor: "#FCE4D6",
     alignItems: "center",
     justifyContent: "center",
   },
-
-  textoAvatar: {
-    color: COLORES.primario,
-    fontSize: 18,
-    fontWeight: "bold",
-  },
-
-  saludoPequeno: {
+  avatarTexto: { color: COLORES.primario, fontWeight: "bold", fontSize: 18 },
+  pulsado: { opacity: 0.8 },
+  bienvenida: { marginBottom: 22 },
+  saludo: { color: COLORES.texto, fontSize: 28, fontWeight: "800" },
+  saludoSubtitulo: {
     color: COLORES.textoSecundario,
     fontSize: 14,
-    marginBottom: 8,
+    marginTop: 6,
   },
-
-  bienvenida: {
-    color: COLORES.texto,
-    fontSize: 29,
-    fontWeight: "bold",
-  },
-
-  subtitulo: {
-    color: COLORES.textoSecundario,
-    fontSize: 14,
-    marginTop: 7,
-    marginBottom: 26,
-  },
-
   banner: {
+    minHeight: 203,
     backgroundColor: COLORES.primario,
-    borderRadius: 25,
-    borderBottomWidth: 5,
+    borderRadius: 24,
+    borderBottomWidth: 4,
     borderBottomColor: COLORES.dorado,
-    minHeight: 225,
     padding: 18,
+    marginBottom: 28,
     flexDirection: "row",
-    alignItems: "center",
     overflow: "hidden",
-    marginBottom: 32,
+    alignItems: "center",
   },
-
-  decoracionBanner: {
+  circuloDecorativo: {
     position: "absolute",
-    width: 230,
-    height: 230,
-    borderRadius: 115,
+    width: 214,
+    height: 214,
+    borderColor: "rgba(255,255,255,0.13)",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.14)",
-    right: -100,
-    top: -100,
+    borderRadius: 107,
+    top: -88,
+    right: -85,
   },
-
-  contenidoBanner: {
-    flex: 1,
-    zIndex: 1,
-    paddingVertical: 5,
+  bannerContenido: { flex: 1, zIndex: 1 },
+  bannerEtiqueta: {
+    color: "#FFE7B9",
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+    marginBottom: 10,
   },
-
-  etiquetaBanner: {
-    color: COLORES.fondoSuave,
-    fontSize: 10,
-    fontWeight: "bold",
-    marginBottom: 13,
-  },
-
-  tituloBanner: {
+  bannerTitulo: {
     color: COLORES.textoBlanco,
     fontSize: 22,
-    fontWeight: "bold",
+    fontWeight: "800",
     lineHeight: 27,
-    marginBottom: 12,
+    marginBottom: 8,
   },
-
-  descripcionBanner: {
-    color: COLORES.fondoSuave,
+  bannerSubtitulo: {
+    color: "#FCE6DC",
     fontSize: 12,
-    lineHeight: 18,
-    marginBottom: 17,
+    lineHeight: 17,
+    marginBottom: 15,
   },
-
-  botonBanner: {
-    backgroundColor: COLORES.tarjeta,
+  botonPedir: {
     alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
-    gap: 3,
+    gap: 6,
     paddingHorizontal: 13,
-    paddingVertical: 11,
-    borderRadius: 12,
+    paddingVertical: 10,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 11,
   },
-
-  textoBotonBanner: {
-    color: COLORES.primario,
-    fontSize: 12,
-    fontWeight: "bold",
-  },
-
-  ilustracionBanner: {
-    width: 100,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  circuloIlustracion: {
-    width: 105,
-    height: 105,
-    borderRadius: 60,
-    backgroundColor: COLORES.fondoSuave,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  tituloSeccion: {
-    fontSize: 19,
-    color: COLORES.texto,
-    fontWeight: "bold",
-    marginBottom: 17,
-  },
-
-  contenedorAcciones: {
-    flexDirection: "row",
-    gap: 12,
-    marginBottom: 33,
-  },
-
-  tarjetaAccion: {
-    flex: 1,
-    minHeight: 164,
-    backgroundColor: COLORES.tarjeta,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: COLORES.borde,
-    padding: 15,
-    justifyContent: "space-between",
-  },
-
-  iconoAccion: {
-    width: 45,
-    height: 45,
-    backgroundColor: COLORES.fondoSuave,
-    borderRadius: 13,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 17,
-  },
-
-  tituloAccion: {
-    color: COLORES.texto,
-    fontSize: 15,
-    fontWeight: "bold",
-    marginBottom: 7,
-  },
-
-  descripcionAccion: {
-    color: COLORES.textoSecundario,
-    fontSize: 12,
-    lineHeight: 18,
-  },
-
+  botonPedirTexto: { color: COLORES.primario, fontSize: 12, fontWeight: "800" },
+  mascotaBanner: { width: 93, alignItems: "center", justifyContent: "center" },
   encabezadoSeccion: {
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 12,
+    marginBottom: 16,
+    gap: 6,
   },
-
-  verTodos: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 17,
-  },
-
-  textoVerTodos: {
-    color: COLORES.primario,
-    fontSize: 13,
-    fontWeight: "bold",
-  },
-
-  sinPedidos: {
-    alignItems: "center",
-    backgroundColor: COLORES.tarjeta,
-    padding: 26,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: COLORES.borde,
-  },
-
-  textoSinPedidos: {
-    color: COLORES.texto,
-    fontSize: 14,
-    fontWeight: "bold",
-    marginTop: 12,
-  },
-
-  subtextoSinPedidos: {
+  titulosSeccion: { flex: 1 },
+  tituloSeccion: { fontSize: 18, fontWeight: "800", color: COLORES.texto },
+  descripcionSeccion: {
     color: COLORES.textoSecundario,
     fontSize: 12,
-    marginTop: 6,
-    textAlign: "center",
+    marginTop: 4,
   },
-
-  tarjetaPedido: {
+  verMenu: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    paddingVertical: 8,
+  },
+  verMenuTexto: { color: COLORES.primario, fontSize: 12, fontWeight: "800" },
+  cargando: { alignItems: "center", paddingVertical: 30, gap: 10 },
+  cargandoTexto: { color: COLORES.textoSecundario, fontSize: 12 },
+  listaProductos: { paddingBottom: 4, gap: 11 },
+  tarjetaProducto: {
+    width: 148,
     backgroundColor: COLORES.tarjeta,
+    borderRadius: 19,
+    overflow: "hidden",
     borderWidth: 1,
     borderColor: COLORES.borde,
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 12,
+  },
+  fotoProducto: {
+    width: "100%",
+    height: 111,
+    backgroundColor: COLORES.fondoSuave,
+  },
+  detalleProducto: {
+    paddingHorizontal: 11,
+    paddingTop: 10,
+    paddingBottom: 12,
+    gap: 5,
+  },
+  nombreProducto: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: COLORES.texto,
+    minHeight: 32,
+  },
+  precioProducto: { fontSize: 14, fontWeight: "800", color: COLORES.primario },
+  fallbackMenu: {
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: COLORES.borde,
+    backgroundColor: COLORES.tarjeta,
+    padding: 20,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
   },
-
-  informacionPedido: {
+  fallbackTexto: { flex: 1, fontSize: 12, color: COLORES.textoSecundario },
+  tituloModalidades: { marginTop: 28, marginBottom: 14 },
+  modalidades: { flexDirection: "row", gap: 12 },
+  tarjetaModalidad: {
     flex: 1,
-  },
-
-  tipoPedido: {
-    fontSize: 14,
-    fontWeight: "bold",
-    color: COLORES.texto,
-    marginBottom: 8,
-  },
-
-  descripcionPedido: {
-    color: COLORES.textoSecundario,
-    fontSize: 12,
-    lineHeight: 18,
-    marginBottom: 8,
-  },
-
-  fechaPedido: {
-    color: COLORES.textoSecundario,
-    fontSize: 11,
-  },
-
-  ladoPedido: {
-    alignItems: "flex-end",
-    justifyContent: "space-between",
-    gap: 15,
-  },
-
-  estadoPedido: {
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: 20,
-  },
-
-  textoEstado: {
-    fontSize: 10,
-    fontWeight: "bold",
-  },
-
-  pendiente: {
-    backgroundColor: COLORES.pendiente,
-  },
-
-  textoPendiente: {
-    color: COLORES.textoPendiente,
-  },
-
-  enProceso: {
-    backgroundColor: COLORES.enProceso,
-  },
-
-  textoEnProceso: {
-    color: COLORES.textoEnProceso,
-  },
-
-  finalizado: {
-    backgroundColor: COLORES.finalizado,
-  },
-
-  textoFinalizado: {
-    color: COLORES.textoFinalizado,
-  },
-
-  botonSalir: {
-    marginTop: 30,
+    backgroundColor: COLORES.tarjeta,
+    borderRadius: 19,
     borderWidth: 1,
-    borderColor: COLORES.primario,
-    borderRadius: 14,
-    padding: 16,
+    borderColor: COLORES.borde,
+    paddingHorizontal: 14,
+    paddingVertical: 17,
+    minHeight: 154,
+  },
+  iconoModalidad: {
+    width: 42,
+    height: 42,
+    borderRadius: 13,
+    backgroundColor: COLORES.fondoSuave,
     alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 13,
   },
-
-  textoSalir: {
-    color: COLORES.primario,
-    fontSize: 15,
-    fontWeight: "bold",
-  },
-  barraSuperior: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-
-  marca: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-
-  nombreMarca: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: COLORES.primario,
+  modalidadTitulo: { color: COLORES.texto, fontWeight: "800", fontSize: 14 },
+  modalidadDescripcion: {
+    color: COLORES.textoSecundario,
+    marginTop: 6,
+    lineHeight: 17,
+    fontSize: 12,
   },
 });

@@ -46,6 +46,10 @@ export default function EditarPedido() {
 
   const [descripcion, setDescripcion] = useState(pedido?.descripcion ?? "");
 
+  const [guardando, setGuardando] = useState(false);
+
+  const [errorGuardado, setErrorGuardado] = useState("");
+
   // Errores de validación
   const [errores, setErrores] = useState({
     nombre: "",
@@ -54,8 +58,8 @@ export default function EditarPedido() {
     descripcion: "",
   });
 
-  const guardarCambios = () => {
-    if (!pedido) return;
+  const guardarCambios = async () => {
+    if (!pedido || guardando) return;
 
     const nuevosErrores = {
       nombre: nombre.trim() ? "" : "El nombre es obligatorio.",
@@ -72,45 +76,55 @@ export default function EditarPedido() {
     };
 
     setErrores(nuevosErrores);
+    setErrorGuardado("");
 
-    const hayErrores = Object.values(nuevosErrores).some(
-      (error) => error !== "",
-    );
-
-    if (hayErrores) return;
-
-    // Actualizar el pedido existente
-    actualizarPedido(pedido.id, {
-      nombre: nombre.trim(),
-      telefono: telefono.trim(),
-      tipo,
-      descripcion: descripcion.trim(),
-    });
-
-    // Regresar al detalle actualizado
-    const volverAlDetalle = () => {
-      router.replace({
-        pathname: "/detalle-pedido",
-        params: { id: pedido.id },
-      });
-    };
-
-    // En web, Alert.alert no está disponible
-    if (Platform.OS === "web") {
-      volverAlDetalle();
+    if (Object.values(nuevosErrores).some(Boolean)) {
       return;
     }
 
-    Alert.alert(
-      "¡Pedido actualizado!",
-      "Los cambios se guardaron correctamente.",
-      [
-        {
-          text: "Aceptar",
-          onPress: volverAlDetalle,
-        },
-      ],
-    );
+    setGuardando(true);
+
+    try {
+      // Primero guardar los cambios en SQLite
+      await actualizarPedido(pedido.id, {
+        nombre: nombre.trim(),
+        telefono: telefono.trim(),
+        tipo,
+        descripcion: descripcion.trim(),
+      });
+
+      // Navegar solamente cuando el guardado termine
+      const volverAlDetalle = () => {
+        router.replace({
+          pathname: "/detalle-pedido",
+          params: { id: pedido.id },
+        });
+      };
+
+      if (Platform.OS === "web") {
+        volverAlDetalle();
+        return;
+      }
+
+      Alert.alert(
+        "¡Pedido actualizado!",
+        "Los cambios se guardaron correctamente.",
+        [
+          {
+            text: "Aceptar",
+            onPress: volverAlDetalle,
+          },
+        ],
+      );
+    } catch (error) {
+      console.error("Error al actualizar el pedido:", error);
+
+      setErrorGuardado(
+        "No se pudieron guardar los cambios. Inténtalo nuevamente.",
+      );
+    } finally {
+      setGuardando(false);
+    }
   };
 
   if (!pedido) {
@@ -130,19 +144,18 @@ export default function EditarPedido() {
   return (
     <KeyboardAvoidingView
       style={styles.pantalla}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <ScrollView
         contentContainerStyle={styles.contenido}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
         {/* ENCABEZADO */}
         <View style={styles.encabezado}>
           <Pressable style={styles.botonVolver} onPress={() => router.back()}>
             <ChevronLeft size={22} color={COLORES.primario} />
           </Pressable>
-
-          <Text style={styles.textoEncabezado}>Editar pedido</Text>
         </View>
 
         <Text style={styles.titulo}>Editar pedido</Text>
@@ -282,17 +295,26 @@ export default function EditarPedido() {
             </Text>
           </View>
 
+          {/* ERROR AL GUARDAR */}
+          {errorGuardado ? (
+            <Text style={styles.error}>{errorGuardado}</Text>
+          ) : null}
+
           {/* GUARDAR */}
           <Pressable
+            disabled={guardando}
             style={({ pressed }) => [
               styles.botonGuardar,
-              pressed && { opacity: 0.85 },
+              guardando && { opacity: 0.6 },
+              pressed && !guardando && { opacity: 0.85 },
             ]}
             onPress={guardarCambios}
           >
             <Save size={20} color={COLORES.textoBlanco} />
 
-            <Text style={styles.textoGuardar}>Guardar cambios</Text>
+            <Text style={styles.textoGuardar}>
+              {guardando ? "Guardando..." : "Guardar cambios"}
+            </Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -316,7 +338,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    marginBottom: 35,
+    marginBottom: 18,
   },
 
   botonVolver: {

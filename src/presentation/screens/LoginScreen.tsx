@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -18,7 +18,14 @@ import { useUsuarios } from "../context/UsuariosContext";
 
 export default function Login() {
   const router = useRouter();
-  const { iniciarSesion } = useUsuarios();
+  const { iniciarSesion, usuarioActual, cargandoSesion } = useUsuarios();
+  const [ingresando, setIngresando] = useState(false);
+
+  useEffect(() => {
+    if (!cargandoSesion && usuarioActual) {
+      router.replace("/home");
+    }
+  }, [cargandoSesion, usuarioActual, router]);
 
   const [correo, setCorreo] = useState("");
   const [contrasena, setContrasena] = useState("");
@@ -30,51 +37,71 @@ export default function Login() {
 
   const [errorGeneral, setErrorGeneral] = useState("");
 
-  // Validar los datos del inicio de sesión
-  const ingresar = () => {
+  // Firebase valida las credenciales; el formulario valida el formato primero.
+  const ingresar = async () => {
+    if (ingresando || cargandoSesion) return;
+
     const nuevosErrores = {
       correo: !correo.trim()
         ? "El correo es obligatorio."
         : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim())
           ? "Ingresa un correo válido."
           : "",
-
       contrasena: contrasena.trim() ? "" : "La contraseña es obligatoria.",
     };
 
     setErrores(nuevosErrores);
     setErrorGeneral("");
+    if (nuevosErrores.correo || nuevosErrores.contrasena) return;
 
-    if (nuevosErrores.correo || nuevosErrores.contrasena) {
-      return;
+    setIngresando(true);
+    try {
+      await iniciarSesion(correo, contrasena);
+      router.replace("/home");
+    } catch (error) {
+      const codigo = (error as { code?: string })?.code;
+      if (codigo === "auth/network-request-failed") {
+        setErrorGeneral(
+          "Sin conexión. Revisa tu internet e inténtalo de nuevo.",
+        );
+      } else if (codigo === "auth/too-many-requests") {
+        setErrorGeneral("Demasiados intentos. Inténtalo más tarde.");
+      } else if (codigo === "auth/operation-not-allowed") {
+        setErrorGeneral(
+          "Habilita Correo electrónico/contraseña en Firebase Authentication.",
+        );
+      } else if (codigo === "auth/invalid-api-key") {
+        setErrorGeneral(
+          "No se pudo configurar Firebase. Revisa el archivo .env.",
+        );
+      } else if (
+        codigo === "auth/invalid-credential" ||
+        codigo === "auth/wrong-password" ||
+        codigo === "auth/user-not-found" ||
+        codigo === "auth/invalid-email"
+      ) {
+        setErrorGeneral("Correo o contraseña incorrectos. Verifica tus datos.");
+      } else {
+        console.error("Error al iniciar sesión:", error);
+        setErrorGeneral("No pudimos iniciar sesión. Inténtalo nuevamente.");
+      }
+    } finally {
+      setIngresando(false);
     }
-
-    // Comprobar la cuenta registrada
-    const accesoValido = iniciarSesion(correo.trim(), contrasena);
-
-    if (!accesoValido) {
-      setErrorGeneral("Correo o contraseña incorrectos. Verifica tus datos.");
-      return;
-    }
-
-    // Ingreso correcto
-    router.replace("/home");
   };
 
   return (
     <KeyboardAvoidingView
       style={styles.pantalla}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <ScrollView
         contentContainerStyle={styles.contenido}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
         {/* ENCABEZADO */}
         <View style={styles.encabezado}>
-          <View style={styles.marca}>
-            <View style={styles.iconoMarca}></View>
-          </View>
           <BrandLogo
             variant="full"
             width={205}
@@ -145,13 +172,21 @@ export default function Login() {
 
           {/* BOTÓN INGRESAR */}
           <Pressable
+            disabled={ingresando || cargandoSesion}
             style={({ pressed }) => [
               styles.boton,
-              pressed && { opacity: 0.85 },
+              (ingresando || cargandoSesion) && { opacity: 0.6 },
+              pressed && !ingresando && !cargandoSesion && { opacity: 0.85 },
             ]}
-            onPress={ingresar}
+            onPress={() => void ingresar()}
           >
-            <Text style={styles.textoBoton}>Ingresar</Text>
+            <Text style={styles.textoBoton}>
+              {cargandoSesion
+                ? "Comprobando sesión..."
+                : ingresando
+                  ? "Ingresando..."
+                  : "Ingresar"}
+            </Text>
           </Pressable>
 
           {/* ENLACE AL REGISTRO */}
@@ -184,6 +219,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 25,
     paddingTop: 65,
     paddingBottom: 65,
+    minHeight: 420,
     borderBottomLeftRadius: 35,
     borderBottomRightRadius: 35,
     overflow: "hidden",

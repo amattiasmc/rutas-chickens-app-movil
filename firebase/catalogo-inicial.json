@@ -1,0 +1,46 @@
+{
+  "productos": {
+    "pollo-entero": {
+      "nombre": "Pollo entero",
+      "descripcion": "Pollo a la brasa entero.",
+      "categoria": "Pollos a la brasa",
+      "precio": 50,
+      "disponible": true
+    },
+    "medio-pollo": {
+      "nombre": "1/2 pollo",
+      "descripcion": "Medio pollo a la brasa.",
+      "categoria": "Pollos a la brasa",
+      "precio": 30,
+      "disponible": true
+    },
+    "cuarto-pollo": {
+      "nombre": "1/4 de pollo",
+      "descripcion": "Cuarto de pollo a la brasa.",
+      "categoria": "Pollos a la brasa",
+      "precio": 18,
+      "disponible": true
+    },
+    "mostro-cuarto": {
+      "nombre": "Mostro 1/4",
+      "descripcion": "Mostro con un cuarto de pollo.",
+      "categoria": "Combos",
+      "precio": 21,
+      "disponible": true
+    },
+    "mostrito-octavo": {
+      "nombre": "Mostrito 1/8",
+      "descripcion": "Mostrito con un octavo de pollo.",
+      "categoria": "Combos",
+      "precio": 14,
+      "disponible": true
+    },
+    "salchipapa": {
+      "nombre": "Salchipapa",
+      "descripcion": "Papas fritas con salchichas.",
+      "categoria": "Otros platos",
+      "precio": 10,
+      "disponible": true
+    }
+  }
+}

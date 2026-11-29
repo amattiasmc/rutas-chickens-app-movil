@@ -11,7 +11,6 @@ import {
 } from "react-native";
 
 import {
-  ChevronLeft,
   ChevronRight,
   CircleCheck,
   Clock3,
@@ -114,18 +113,6 @@ export default function MisPedidos() {
         contentContainerStyle={styles.contenido}
         ListHeaderComponent={
           <View>
-            {/* ENCABEZADO */}
-            <View style={styles.encabezado}>
-              <Pressable
-                style={styles.botonVolver}
-                onPress={() => router.back()}
-              >
-                <ChevronLeft size={22} color={COLORES.primario} />
-              </Pressable>
-
-              <Text style={styles.textoEncabezado}>Mis pedidos</Text>
-            </View>
-
             {/* TÍTULO */}
             <Text style={styles.titulo}>Mis pedidos</Text>
 
@@ -328,33 +315,9 @@ const styles = StyleSheet.create({
 
   contenido: {
     paddingHorizontal: 22,
-    paddingTop: 55,
+    paddingTop: 42,
     paddingBottom: 50,
     flexGrow: 1,
-  },
-
-  encabezado: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginBottom: 34,
-  },
-
-  botonVolver: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
-    backgroundColor: COLORES.tarjeta,
-    borderWidth: 1,
-    borderColor: COLORES.borde,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  textoEncabezado: {
-    color: COLORES.texto,
-    fontSize: 15,
-    fontWeight: "bold",
   },
 
   titulo: {

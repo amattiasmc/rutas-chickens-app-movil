@@ -1,7 +1,6 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -19,7 +18,15 @@ import { useUsuarios } from "../context/UsuariosContext";
 
 export default function Registro() {
   const router = useRouter();
-  const { registrarUsuario } = useUsuarios();
+  const { registrarUsuario, usuarioActual, cargandoSesion } = useUsuarios();
+  const [registrando, setRegistrando] = useState(false);
+  const [errorGeneral, setErrorGeneral] = useState("");
+
+  useEffect(() => {
+    if (!cargandoSesion && usuarioActual && !registrando) {
+      router.replace("/home");
+    }
+  }, [cargandoSesion, usuarioActual, registrando, router]);
 
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
@@ -33,18 +40,17 @@ export default function Registro() {
     contrasena: "",
   });
 
-  const registrar = () => {
+  const registrar = async () => {
+    if (registrando || cargandoSesion) return;
+
     const nuevosErrores = {
       nombre: nombre.trim().length >= 2 ? "" : "Ingresa tu nombre completo.",
-
       telefono: /^[0-9]{9}$/.test(telefono.trim())
         ? ""
         : "Ingresa un teléfono de 9 dígitos.",
-
       correo: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim())
         ? ""
         : "Ingresa un correo válido.",
-
       contrasena:
         contrasena.length >= 8
           ? ""
@@ -52,46 +58,62 @@ export default function Registro() {
     };
 
     setErrores(nuevosErrores);
+    setErrorGeneral("");
+    if (Object.values(nuevosErrores).some(Boolean)) return;
 
-    if (Object.values(nuevosErrores).some(Boolean)) {
-      return;
+    setRegistrando(true);
+    try {
+      await registrarUsuario({
+        nombre: nombre.trim(),
+        telefono: telefono.trim(),
+        correo: correo.trim(),
+        contrasena,
+      });
+      // Firebase inicia sesión automáticamente al crear la cuenta.
+      router.replace("/home");
+    } catch (error) {
+      console.error("ERROR FIREBASE REGISTRO:", error);
+      const codigo = (error as { code?: string })?.code;
+      if (codigo === "auth/email-already-in-use") {
+        setErrores((anterior) => ({
+          ...anterior,
+          correo: "Este correo ya está registrado.",
+        }));
+      } else if (codigo === "auth/weak-password") {
+        setErrores((anterior) => ({
+          ...anterior,
+          contrasena: "Elige una contraseña más segura.",
+        }));
+      } else if (codigo === "auth/network-request-failed") {
+        setErrorGeneral(
+          "Sin conexión. Revisa tu internet e inténtalo de nuevo.",
+        );
+      } else if (codigo === "auth/operation-not-allowed") {
+        setErrorGeneral(
+          "Habilita Correo electrónico/contraseña en Firebase Authentication.",
+        );
+      } else if (codigo === "auth/invalid-api-key") {
+        setErrorGeneral(
+          "No se pudo configurar Firebase. Revisa el archivo .env.",
+        );
+      } else {
+        console.error("Error al registrar usuario:", error);
+        setErrorGeneral("No se pudo crear la cuenta. Inténtalo nuevamente.");
+      }
+    } finally {
+      setRegistrando(false);
     }
-
-    const registrado = registrarUsuario({
-      nombre: nombre.trim(),
-      telefono: telefono.trim(),
-      correo: correo.trim(),
-      contrasena,
-    });
-
-    if (!registrado) {
-      setErrores((anterior) => ({
-        ...anterior,
-        correo: "Este correo ya está registrado.",
-      }));
-      return;
-    }
-
-    Alert.alert(
-      "¡Cuenta creada!",
-      "Ya puedes iniciar sesión en Ruta's Chickens.",
-      [
-        {
-          text: "Continuar",
-          onPress: () => router.replace("/"),
-        },
-      ],
-    );
   };
 
   return (
     <KeyboardAvoidingView
       style={styles.pantalla}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.contenido}
+        keyboardDismissMode="on-drag"
       >
         <View style={styles.encabezado}>
           <BrandLogo
@@ -166,8 +188,26 @@ export default function Registro() {
             error={errores.contrasena}
           />
 
-          <Pressable style={styles.boton} onPress={registrar}>
-            <Text style={styles.textoBoton}>Crear mi cuenta →</Text>
+          {errorGeneral ? (
+            <Text style={styles.errorGeneral}>{errorGeneral}</Text>
+          ) : null}
+
+          <Pressable
+            disabled={registrando || cargandoSesion}
+            style={({ pressed }) => [
+              styles.boton,
+              (registrando || cargandoSesion) && { opacity: 0.6 },
+              pressed && !registrando && !cargandoSesion && { opacity: 0.85 },
+            ]}
+            onPress={() => void registrar()}
+          >
+            <Text style={styles.textoBoton}>
+              {cargandoSesion
+                ? "Comprobando sesión..."
+                : registrando
+                  ? "Creando cuenta..."
+                  : "Crear mi cuenta"}
+            </Text>
           </Pressable>
 
           <Pressable style={styles.enlace} onPress={() => router.replace("/")}>
@@ -196,8 +236,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 25,
     paddingTop: 65,
     paddingBottom: 65,
+    minHeight: 420,
     borderBottomLeftRadius: 35,
     borderBottomRightRadius: 35,
+    overflow: "hidden",
   },
   marca: {
     flexDirection: "row",
@@ -288,6 +330,12 @@ const styles = StyleSheet.create({
     color: COLORES.primario,
     fontWeight: "600",
     fontSize: 12,
+  },
+  errorGeneral: {
+    color: COLORES.error,
+    fontSize: 13,
+    marginBottom: 15,
+    textAlign: "center",
   },
   boton: {
     backgroundColor: COLORES.primario,

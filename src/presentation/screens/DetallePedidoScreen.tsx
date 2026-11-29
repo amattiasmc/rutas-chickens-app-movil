@@ -1,4 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
 
 import {
   Alert,
@@ -57,25 +58,52 @@ export default function DetallePedido() {
 
   const pedido = pedidos.find((item) => item.id === id);
 
+  const [eliminando, setEliminando] = useState(false);
+
+  const [errorEliminacion, setErrorEliminacion] = useState("");
+
+  // Eliminar el pedido de SQLite
+  const ejecutarEliminacion = async () => {
+    if (!pedido || eliminando) return;
+
+    setEliminando(true);
+    setErrorEliminacion("");
+
+    try {
+      await eliminarPedido(pedido.id);
+
+      // Navegar solo después de eliminar correctamente
+      router.replace("/mis-pedidos");
+    } catch (error) {
+      console.error("Error al eliminar el pedido:", error);
+
+      setErrorEliminacion(
+        "No se pudo eliminar el pedido. Inténtalo nuevamente.",
+      );
+    } finally {
+      setEliminando(false);
+    }
+  };
+
+  // Solicitar confirmación antes de eliminar
   const confirmarEliminacion = () => {
-    if (!pedido) return;
+    if (!pedido || eliminando) return;
 
     const mensaje =
       "¿Estás seguro de que deseas eliminar este pedido? Esta acción no se puede deshacer.";
 
-    // Confirmación para navegador web
+    // Confirmación en navegador
     if (Platform.OS === "web") {
       const confirmado = window.confirm(mensaje);
 
       if (confirmado) {
-        eliminarPedido(pedido.id);
-        router.replace("/mis-pedidos");
+        void ejecutarEliminacion();
       }
 
       return;
     }
 
-    // Confirmación para Android e iOS
+    // Confirmación en Android e iOS
     Alert.alert("Eliminar pedido", mensaje, [
       {
         text: "Cancelar",
@@ -85,12 +113,12 @@ export default function DetallePedido() {
         text: "Eliminar",
         style: "destructive",
         onPress: () => {
-          eliminarPedido(pedido.id);
-          router.replace("/mis-pedidos");
+          void ejecutarEliminacion();
         },
       },
     ]);
   };
+
   if (!pedido) {
     return (
       <View style={styles.pantalla}>
@@ -120,8 +148,6 @@ export default function DetallePedido() {
         <Pressable style={styles.botonVolver} onPress={() => router.back()}>
           <ChevronLeft size={22} color={COLORES.primario} />
         </Pressable>
-
-        <Text style={styles.textoEncabezado}>Detalle del pedido</Text>
       </View>
 
       <Text style={styles.titulo}>Detalle del pedido</Text>
@@ -226,10 +252,22 @@ export default function DetallePedido() {
         <Text style={styles.textoEditar}>Editar pedido</Text>
       </Pressable>
 
-      <Pressable style={styles.botonEliminar} onPress={confirmarEliminacion}>
+      {/* ERROR AL ELIMINAR */}
+      {errorEliminacion ? (
+        <Text style={styles.errorEliminacion}>{errorEliminacion}</Text>
+      ) : null}
+
+      {/* BOTÓN ELIMINAR */}
+      <Pressable
+        disabled={eliminando}
+        style={[styles.botonEliminar, eliminando && { opacity: 0.6 }]}
+        onPress={confirmarEliminacion}
+      >
         <Trash2 size={19} color={COLORES.error} />
 
-        <Text style={styles.textoEliminar}>Eliminar pedido</Text>
+        <Text style={styles.textoEliminar}>
+          {eliminando ? "Eliminando..." : "Eliminar pedido"}
+        </Text>
       </Pressable>
     </ScrollView>
   );
@@ -251,7 +289,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    marginBottom: 33,
+    marginBottom: 18,
   },
 
   botonVolver: {
@@ -443,5 +481,12 @@ const styles = StyleSheet.create({
     color: COLORES.error,
     fontSize: 15,
     fontWeight: "bold",
+  },
+  errorEliminacion: {
+    color: COLORES.error,
+    fontSize: 13,
+    textAlign: "center",
+    marginTop: 20,
+    marginBottom: 5,
   },
 });
